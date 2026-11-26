@@ -1,0 +1,1090 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="用 CH341T 接線、認識 3.3 V 與 1.8 V I²C 電位，再練習 Windows GUI 暫存器讀寫。">
+  <meta name="theme-color" content="#f4f6fa">
+  <title>USB to I²C｜第一次讀暫存器</title>
+  <style>
+:root {
+  color-scheme:light;
+  --ink:#162433;
+  --muted:#475a6e;
+  --paper:#f4f6fa;
+  --card:#fff;
+  --border:#dce4ee;
+  --navy:#13263b;
+  --blue:#125a6b;
+  --mint:#79e7d5;
+  --green:#145f4d;
+  --radius:18px;
+  font-family:"Microsoft JhengHei UI","PingFang TC","Noto Sans TC",system-ui,sans-serif;
+}
+*,*::before,*::after {
+  box-sizing:border-box;
+}
+html {
+  scroll-behavior:smooth;
+}
+body {
+  margin:0;
+  color:var(--ink);
+  background:var(--paper);
+  line-height:1.65;
+}
+h1,h2,h3,p,figure {
+  margin:0;
+}
+a {
+  color:#0e6071;
+  text-underline-offset:4px;
+}
+button,input,select {
+  font:inherit;
+}
+button {
+  cursor:pointer;
+}
+button:disabled {
+  cursor:default;
+  opacity:.46;
+}
+button,input,select,a,summary {
+  -webkit-tap-highlight-color:transparent;
+}
+:focus-visible {
+  outline:3px solid #2789a3;
+  outline-offset:3px;
+}
+[hidden] {
+  display:none!important;
+}
+.wrap {
+  width:min(1160px,calc(100% - 64px));
+  margin-inline:auto;
+}
+.skip {
+  position:fixed;
+  z-index:5;
+  top:12px;
+  left:12px;
+  background:white;
+  padding:10px;
+  transform:translateY(-150%);
+}
+.skip:focus {
+  transform:none;
+}
+.sr-only {
+  position:absolute;
+  width:1px;
+  height:1px;
+  padding:0;
+  overflow:hidden;
+  clip-path:inset(50%);
+  white-space:nowrap;
+}
+.top {
+  background:#fff;
+  border-bottom:1px solid var(--border);
+}
+.top-inner {
+  display:flex;
+  min-height:66px;
+  align-items:center;
+  justify-content:space-between;
+  gap:16px;
+}
+.brand {
+  display:flex;
+  align-items:center;
+  gap:10px;
+  color:var(--ink);
+  font-size:1.055rem;
+  font-weight:800;
+  text-decoration:none;
+  white-space:nowrap;
+}
+.mark {
+  display:grid;
+  place-items:center;
+  width:32px;
+  height:32px;
+  background:var(--navy);
+  border-radius:9px;
+  color:var(--mint);
+  font-size:1.35rem;
+}
+nav {
+  display:flex;
+  gap:25px;
+}
+nav a {
+  color:#394e63;
+  font-size:.9rem;
+  text-decoration:none;
+  font-weight:650;
+}
+nav a:hover,a.text-button:hover {
+  text-decoration:underline;
+}
+.hero {
+  background:radial-gradient(ellipse at 90% 20%,#1c4056,transparent 53%),var(--navy);
+  color:#f8fcff;
+  padding:64px 0 67px;
+  overflow:hidden;
+}
+.hero-grid {
+  display:grid;
+  grid-template-columns:1.1fr 1fr;
+  gap:52px;
+  align-items:center;
+}
+.eyebrow {
+  font-size:.875rem;
+  letter-spacing:.08em;
+  font-weight:800;
+  color:var(--blue);
+  margin-bottom:9px;
+}
+.hero .eyebrow {
+  color:var(--mint);
+}
+h1 {
+  font-size:clamp(2.2rem,4.85vw,4.3rem);
+  line-height:1.16;
+  letter-spacing:-.045em;
+  margin:0 0 20px;
+  font-weight:850;
+}
+h1 span {
+  color:var(--mint);
+}
+.hero-copy>p:not(.eyebrow) {
+  max-width:35rem;
+  color:#d6e3eb;
+  font-size:1.05rem;
+}
+.actions {
+  display:flex;
+  gap:10px;
+  flex-wrap:wrap;
+  margin-top:27px;
+}
+.button {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  border:1px solid transparent;
+  border-radius:9px;
+  padding:9px 16px;
+  min-height:42px;
+  text-decoration:none;
+  font-weight:750;
+  font-size:.94rem;
+  line-height:1.25;
+  white-space:nowrap;
+}
+.primary,.cyan {
+  background:var(--mint);
+  color:#12383d;
+}
+.primary:hover,.cyan:not(:disabled):hover {
+  background:#a3f5e8;
+}
+.secondary {
+  border-color:#70909f;
+  color:#fff;
+}
+.secondary:hover {
+  background:#25465d;
+}
+.dark {
+  background:#1b4058;
+  color:white;
+}
+.outline {
+  border-color:#42647a;
+  color:white;
+  background:transparent;
+}
+.outline:not(:disabled):hover,.dark:hover {
+  background:#2a5067;
+}
+.hardware-gallery {
+  display:grid;
+  grid-template-columns:1.22fr .9fr;
+  align-items:center;
+  gap:12px;
+}
+.hardware-gallery figure {
+  border-radius:14px;
+  background:#fff;
+  color:var(--ink);
+  overflow:hidden;
+  border:1px solid #60798b;
+  box-shadow:0 14px 32px #06121d58;
+}
+.hardware-gallery img {
+  display:block;
+  width:100%;
+  aspect-ratio:1.23;
+  object-fit:cover;
+}
+.hardware-gallery .shifter {
+  transform:translateY(26px);
+}
+.hardware-gallery figcaption {
+  display:flex;
+  flex-direction:column;
+  padding:11px 13px;
+}
+.hardware-gallery figcaption span {
+  color:var(--muted);
+  font-size:.875rem;
+}
+.lesson {
+  padding-block:53px;
+  scroll-margin-top:1rem;
+}
+.section-heading {
+  display:flex;
+  gap:28px;
+  align-items:end;
+  justify-content:space-between;
+  margin-bottom:23px;
+}
+.section-heading>p {
+  max-width:25rem;
+  color:var(--muted);
+}
+h2 {
+  font-size:clamp(1.7rem,3.4vw,2.65rem);
+  line-height:1.18;
+  letter-spacing:-.025em;
+}
+h3 {
+  font-size:1.13rem;
+  line-height:1.4;
+  margin-bottom:7px;
+}
+.workbench {
+  background:var(--card);
+  border:1px solid var(--border);
+  border-radius:var(--radius);
+  padding:24px;
+}
+.selector {
+  margin:0 0 18px;
+  border:0;
+  padding:0;
+}
+.selector legend {
+  font-weight:750;
+  font-size:.9rem;
+  margin-bottom:7px;
+}
+.segments {
+  display:inline-flex;
+  background:#edf2f7;
+  padding:4px;
+  gap:4px;
+  border-radius:10px;
+}
+.segments label {
+  cursor:pointer;
+  position:relative;
+}
+.segments input {
+  position:absolute;
+  opacity:0;
+}
+.segments span {
+  display:block;
+  padding:5px 18px;
+  border-radius:7px;
+  font-weight:800;
+  color:#364b5e;
+}
+.segments input:checked+span {
+  background:var(--navy);
+  color:white;
+}
+.segments input:focus-visible+span {
+  outline:3px solid #2789a3;
+  outline-offset:2px;
+}
+.circuit {
+  display:flex;
+  align-items:stretch;
+  padding:17px;
+  background:#f2f6fa;
+  border-radius:12px;
+  border:1px solid #e6edf4;
+}
+.node {
+  flex:1 1 0;
+  min-width:0;
+  display:grid;
+  align-content:center;
+  padding:13px 10px;
+  min-height:90px;
+  border:1px solid #cfdae5;
+  border-radius:9px;
+  background:#fff;
+  text-align:center;
+  line-height:1.35;
+}
+.node span,.node small {
+  font-size:.83rem;
+  color:var(--muted);
+}
+.node strong {
+  font-size:1.15rem;
+  margin:3px 0;
+  overflow-wrap:anywhere;
+}
+.translator {
+  background:#f1eafe;
+  border-color:#d5bbf1;
+}
+.target {
+  background:#e5f8f2;
+  border-color:#a6dbc9;
+}
+.link {
+  position:relative;
+  flex:0 1 80px;
+  min-width:18px;
+  align-self:center;
+  height:28px;
+}
+.link::before {
+  content:"";
+  position:absolute;
+  inset:13px 0 auto;
+  border-top:2px solid #8c9cad;
+}
+.link.bus::before {
+  inset:6px 0 auto;
+  border-color:#188777;
+  box-shadow:0 7px #347bad,0 14px #7a8794;
+}
+.circuit-legend {
+  display:flex;
+  gap:18px;
+  flex-wrap:wrap;
+  margin:11px 0 20px;
+  color:var(--muted);
+  font-size:.875rem;
+}
+.dot::before {
+  content:"";
+  display:inline-block;
+  width:8px;
+  height:8px;
+  border-radius:50%;
+  margin-right:7px;
+  background:#188777;
+}
+.dot.scl::before {
+  background:#347bad;
+}
+.dot.gnd::before {
+  background:#7a8794;
+}
+.wiring-detail {
+  display:grid;
+  grid-template-columns:.82fr 1.18fr;
+  gap:18px;
+  align-items:start;
+}
+.wiring-detail p {
+  color:var(--muted);
+}
+table {
+  border-collapse:collapse;
+  width:100%;
+  text-align:left;
+  font-size:.9rem;
+}
+th,td {
+  border-bottom:1px solid var(--border);
+  padding:8px 10px;
+  vertical-align:top;
+}
+thead {
+  background:#eef3f8;
+}
+tbody th {
+  white-space:nowrap;
+  color:#224458;
+  min-width:70px;
+}
+.preflight {
+  display:grid;
+  grid-template-columns:.5fr 1fr;
+  gap:16px;
+  background:#e7eff7;
+  border-radius:12px;
+  margin-top:16px;
+  padding:16px 20px;
+}
+.preflight p,.tip {
+  color:var(--muted);
+}
+.preflight #checks {
+  display:grid;
+  gap:6px;
+}
+.preflight label {
+  display:flex;
+  align-items:baseline;
+  gap:8px;
+}
+.preflight input {
+  margin:0;
+  accent-color:#17766b;
+}
+.preflight #check-status {
+  font-weight:750;
+  color:#205c65;
+}
+.tip {
+  margin-top:15px;
+}
+.tip strong {
+  color:var(--ink);
+}
+.lab-bg {
+  background:#e8eff4;
+  border-block:1px solid #d8e4eb;
+}
+.lab-grid {
+  display:grid;
+  grid-template-columns:.62fr 1.38fr;
+  gap:24px;
+}
+.lab-instructions {
+  padding:18px 20px;
+  border:1px solid var(--border);
+  border-radius:var(--radius);
+  background:#f9fcff;
+}
+.lab-instructions ol {
+  padding-left:1.35rem;
+  margin:.5rem 0 1rem;
+}
+.lab-instructions li+li {
+  margin-top:.4rem;
+}
+.lab-instructions p {
+  color:var(--muted);
+}
+.lab-instructions details {
+  border-top:1px solid var(--border);
+  margin-top:14px;
+  padding-top:13px;
+}
+.lab-instructions details p {
+  margin-top:8px;
+}
+.console {
+  background:#14283a;
+  color:#e9f4fb;
+  border:1px solid #1b354a;
+  border-radius:var(--radius);
+  overflow:hidden;
+  min-width:0;
+}
+.console-head {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:8px;
+  padding:13px 17px;
+  background:#1b3549;
+  border-bottom:1px solid #345266;
+}
+.state {
+  font-size:.875rem;
+  color:#d3dfe7;
+  white-space:nowrap;
+}
+.state.online {
+  color:var(--mint);
+}
+.console-body {
+  padding:16px;
+  display:grid;
+  gap:12px;
+}
+.console-controls {
+  display:grid;
+  grid-template-columns:auto 1fr auto;
+  align-items:center;
+  gap:8px;
+}
+.console-controls label,.form-grid label {
+  color:#dbeaf2;
+  font-size:.875rem;
+}
+.form-grid {
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:8px;
+}
+.form-grid label {
+  display:grid;
+  gap:4px;
+}
+.console input,.console select {
+  min-width:0;
+  width:100%;
+  background:#0e1e2d;
+  color:#f9fbff;
+  border:1px solid #4c6578;
+  border-radius:7px;
+  padding:6px 9px;
+  min-height:38px;
+}
+.console input::placeholder {
+  color:#a6b9c8;
+}
+.console input:disabled {
+  opacity:.58;
+}
+.console input[readonly],.console select:disabled {
+  color:#a8bbc9;
+}
+.console select {
+  appearance:none;
+  padding-right:29px;
+  background:linear-gradient(45deg,transparent 50%,#c3d5e2 50%) calc(100% - 13px) center/5px 5px no-repeat,linear-gradient(135deg,#c3d5e2 50%,transparent 50%) calc(100% - 8px) center/5px 5px no-repeat #0e1e2d;
+}
+.io-row {
+  display:grid;
+  grid-template-columns:auto 1fr auto;
+  gap:8px;
+}
+.feedback {
+  font-size:.875rem;
+  color:#bcd0df;
+  min-height:1.45em;
+}
+.feedback.error {
+  color:#ffb9ac;
+}
+.feedback.success {
+  color:#a0efdf;
+}
+.result {
+  display:grid;
+  gap:3px;
+  min-height:74px;
+  background:#0d1e2b;
+  padding:8px 12px;
+  border-radius:8px;
+  border:1px solid #42647a;
+}
+.result span {
+  font-size:.875rem;
+  color:#aec3d4;
+}
+.result output {
+  color:#a2f6e5;
+  font:700 1.15rem/1.4 ui-monospace,Consolas,monospace;
+  overflow-wrap:anywhere;
+}
+.log-area>div {
+  display:flex;
+  justify-content:space-between;
+  color:#d0e0e9;
+  font-size:.875rem;
+}
+.text-button {
+  padding:0;
+  border:0;
+  color:#a3e9ec;
+  background:transparent;
+}
+.log-area ol {
+  min-height:50px;
+  max-height:120px;
+  overflow:auto;
+  padding:6px 9px;
+  margin:3px 0 0;
+  background:#101f2d;
+  border:1px solid #3d566b;
+  border-radius:6px;
+  list-style:none;
+  color:#b9cedc;
+  font: .875rem/1.6 ui-monospace,Consolas,monospace;
+  overflow-wrap:anywhere;
+}
+.real-gui {
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:22px;
+  margin-top:26px;
+}
+.real-gui p,.faq p {
+  color:var(--muted);
+}
+code {
+  font-family:ui-monospace,Consolas,monospace;
+  font-size:.9em;
+}
+.real-gui a {
+  display:inline-block;
+  margin-top:8px;
+}
+summary {
+  cursor:pointer;
+  font-weight:750;
+}
+.faq {
+  background:white;
+  border:1px solid var(--border);
+  border-radius:var(--radius);
+  padding-inline:20px;
+}
+.faq details {
+  padding-block:12px;
+}
+.faq details+details {
+  border-top:1px solid var(--border);
+}
+.faq details p {
+  margin:7px 0 0 16px;
+}
+footer {
+  background:#152b3e;
+  color:#e7f0f6;
+  padding:19px 0;
+}
+footer>.wrap {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:14px;
+  flex-wrap:wrap;
+}
+footer span {
+  font-weight:800;
+}
+footer .wrap div {
+  display:flex;
+  gap:17px;
+  flex-wrap:wrap;
+}
+footer a {
+  color:#b5dce4;
+  font-size:.875rem;
+}
+@media(max-width:940px) {
+  .hero-grid {
+    gap:24px;
+  }
+  .hardware-gallery {
+    gap:9px;
+  }
+  .section-heading {
+    align-items:start;
+  }
+  .lab-grid {
+    grid-template-columns:.65fr 1.35fr;
+    gap:16px;
+  }
+}
+@media(max-width:740px) {
+  .wrap {
+    width:calc(100% - 32px);
+  }
+  .top-inner {
+    min-height:58px;
+  }
+  nav {
+    gap:11px;
+  }
+  .hero {
+    padding:36px 0 45px;
+  }
+  .hero-grid,.lab-grid,.wiring-detail,.preflight,.real-gui {
+    grid-template-columns:1fr;
+  }
+  .hero-grid {
+    gap:22px;
+  }
+  .hardware-gallery {
+    max-width:440px;
+  }
+  .hardware-gallery .shifter {
+    transform:translateY(10px);
+  }
+  .section-heading {
+    display:grid;
+    gap:9px;
+  }
+  .lesson {
+    padding-block:37px;
+  }
+  .workbench {
+    padding:14px;
+  }
+  .lab-instructions {
+    padding:14px;
+  }
+  .circuit {
+    padding:9px;
+  }
+  .link {
+    min-width:12px;
+  }
+  .node {
+    padding:9px 5px;
+  }
+  .node strong {
+    font-size:1rem;
+  }
+  .node small,.node span {
+    font-size:.8rem;
+  }
+}
+@media(max-width:445px) {
+  .top-inner {
+    gap:8px;
+  }
+  .brand {
+    font-size:.9rem;
+  }
+  .mark {
+    width:24px;
+    height:24px;
+  }
+  .form-grid {
+    grid-template-columns:repeat(2,minmax(0,1fr));
+  }
+  .console-controls {
+    grid-template-columns:1fr auto;
+  }
+  .console-controls label {
+    grid-column:1/-1;
+  }
+  .circuit {
+    display:grid;
+    justify-items:stretch;
+  }
+  .link {
+    height:15px;
+    width:24px;
+    justify-self:center;
+    align-self:center;
+  }
+  .link::before {
+    inset:0 auto 0 11px;
+    border-top:0;
+    border-left:2px solid #8c9cad;
+  }
+  .link.bus::before {
+    inset:0 auto 0 4px;
+    box-shadow:7px 0 #347bad,14px 0 #7a8794;
+  }
+  .node {
+    min-height:57px;
+  }
+  .node small {
+    display:none;
+  }
+  th,td {
+    padding-inline:6px;
+  }
+}
+@media(prefers-reduced-motion:reduce) {
+  html {
+    scroll-behavior:auto;
+  }
+}
+.downloads {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr));
+  gap: 16px;
+}
+.downloads article {
+  display: grid;
+  justify-items: start;
+  align-content: start;
+  grid-template-rows: auto 1fr auto;
+  padding: 20px;
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.downloads article p { margin-bottom: 15px; color: var(--muted); }
+.downloads .button:not(.primary) { border-color: #9eb6c6; }
+.downloads .button:not(.primary):hover { background: #eaf3f8; }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">跳到主要內容</a>
+<header class="top"><div class="wrap top-inner">
+  <a href="#main" class="brand"><span class="mark" aria-hidden="true">↯</span> I²C 實作教室</a>
+  <nav aria-label="課程導覽"><a href="#wiring">硬體接線</a><a href="#simulator">GUI 練習</a><a href="#troubleshoot">排錯</a><a href="#downloads">下載</a></nav>
+</div></header>
+<main id="main">
+  <section class="hero"><div class="wrap hero-grid">
+    <div class="hero-copy">
+      <p class="eyebrow">USB to I²C · Windows 新手教學</p>
+      <h1>從接線開始，<br>讀出第一個<span>暫存器。</span></h1>
+      <p>用 CH341T 把 PC 接到目標 IC。先確認 I²C 是 3.3 V 還是 1.8 V，再練習填裝置位址、暫存器位址與讀取長度。</p>
+      <div class="actions"><a class="button primary" href="#wiring">開始接線</a><a class="button secondary" href="#simulator">先試 GUI</a></div>
+    </div>
+    <div class="hardware-gallery" aria-label="接線所需硬體">
+      <div class="node bridge"><span>USB 轉 I²C</span><strong>CH341T</strong><small>SDA · SCL · GND</small></div>
+      <div class="node translator"><span>雙向電平轉換</span><strong>TXS0108E</strong><small>A 側 1.8 V · B 側 3.3 V</small></div>
+    </div>
+  </div></section>
+
+  <section id="wiring" class="wrap lesson">
+    <div class="section-heading"><div><p class="eyebrow">硬體接線</p><h2>先選目標板的 I²C 電位</h2></div><p>看電路圖的 SDA／SCL 上拉接到哪個電源。IC 供電電壓和 I²C 上拉電壓要分別核對。</p></div>
+    <div class="workbench">
+      <fieldset class="selector"><legend>目標板的 SDA／SCL 上拉</legend><div class="segments"><label><input type="radio" name="voltage" value="33" checked><span>3.3 V</span></label><label><input type="radio" name="voltage" value="18"><span>1.8 V</span></label></div></fieldset>
+      <div class="circuit" id="circuit" aria-label="接線方塊圖">
+        <div class="node computer"><span>USB</span><strong>Windows PC</strong></div><div class="link usb" aria-hidden="true"></div>
+        <div class="node bridge"><span>I²C 主機</span><strong>CH341T</strong><small>確認 SDA／SCL 準位</small></div><div class="link bus" aria-hidden="true"></div>
+        <div class="node translator" id="translator" hidden><span>B 側 3.3 V／A 側 1.8 V</span><strong>TXS0108E</strong></div><div class="link bus" id="translated-link" aria-hidden="true" hidden></div>
+        <div class="node target"><span>目標裝置</span><strong>目標 IC</strong><small id="target-voltage">3.3 V 上拉</small></div>
+      </div>
+      <div class="circuit-legend" aria-label="線路圖例"><span class="dot sda">SDA · 資料</span><span class="dot scl">SCL · 時脈</span><span class="dot gnd">GND · 共地</span></div>
+      <div class="wiring-detail" id="wiring-detail" aria-live="polite">
+        <div><h3 id="wiring-title">確認相容後直接接</h3><p id="wiring-note">先切到 I²C 模式。依模組文件設定跳帽，再確認 SDA／SCL 的實際高電位為 3.3 V，並核對目標 IC 的允許範圍。</p></div>
+        <table><thead><tr><th scope="col">訊號</th><th scope="col">接法</th></tr></thead><tbody id="wiring-rows"><tr><th scope="row">SDA</th><td>CH341T SDA ↔ 目標 SDA</td></tr><tr><th scope="row">SCL</th><td>CH341T SCL ↔ 目標 SCL</td></tr><tr><th scope="row">GND</th><td>CH341T GND ↔ 目標 GND</td></tr></tbody></table>
+      </div>
+    </div>
+    <div class="preflight">
+      <div><h3>通電前檢查</h3><p>勾選你已確認的項目。</p></div>
+      <div id="checks"><label><input type="checkbox"> CH341T 已設為 I²C，使用 SDA／SCL 腳</label><label><input type="checkbox"> 已核對兩側上拉與 I/O 電位</label><label><input type="checkbox"> 已共地；目標板依自己的規格供電</label><label><input type="checkbox"> 已查到目標 IC 的位址、時序及第一個可讀暫存器</label><p id="check-status" role="status">已確認 0／4 項</p></div>
+    </div>
+    <p class="tip"><strong>為什麼要確認上拉？</strong> I²C 的開漏輸出負責拉低訊號，放開後由上拉決定高電位。板上的 3.3 V／5 V 標示可能是供電選擇，實際 SDA／SCL 電位仍要核對。目標板若已供電，避免把 CH341T 的 VCC 接到目標板電源。</p>
+  </section>
+
+  <section id="simulator" class="lab-bg"><div class="wrap lesson">
+    <div class="section-heading"><div><p class="eyebrow">軟體 GUI</p><h2>在網頁練習，再接實板</h2></div><p>這個瀏覽器練習區只使用模擬資料。實體讀寫使用 Windows 桌面 GUI。</p></div>
+    <div class="lab-grid">
+      <div class="lab-instructions"><h3>跟著做一次</h3><ol><li>使用預設的虛擬裝置 0x50，讀取暫存器 0x00 的 4 bytes。</li><li>按「連線」。這一步模擬開啟轉接器。</li><li>按「讀取」。比對 HEX 結果與交易紀錄。</li></ol><p id="exercise-help">第一次讀取應得到 12 34 56 78。</p><details><summary>我要練習寫入</summary><p>使用預設的 0x50／0x00。讀得 12 34 56 78，寫入 AA 55 後再讀一次，前兩個位元組會變成 AA 55。實板寫入前要先確認權限、保留位元和副作用。</p></details></div>
+      <div class="console">
+        <div class="console-head"><strong>CH341T 暫存器練習</strong><span id="connection-state" class="state" role="status">尚未連線</span></div>
+        <div class="console-body">
+          <div class="console-controls"><label for="device">練習模式</label><select id="device"><option value="generic">通用 I²C · 手動輸入</option></select><button id="connect" class="button dark" type="button">連線</button></div>
+          <div class="form-grid"><label>7-bit 裝置位址<input id="address" value="0x6B" autocomplete="off" spellcheck="false"></label><label>暫存器位址<input id="register" value="0x0A" autocomplete="off" spellcheck="false"></label><label>位址寬度<select id="width"><option>8-bit</option><option>16-bit</option></select></label><label>讀取長度<input id="length" type="number" min="1" max="32" value="1"></label></div>
+          <div class="io-row"><button id="read" class="button cyan" type="button" disabled>讀取</button><label for="payload" class="sr-only">寫入位元組</label><input id="payload" placeholder="寫入 HEX，如 AA 55" autocomplete="off" spellcheck="false" disabled><button id="write" class="button outline" type="button" disabled>寫入</button></div>
+          <p class="feedback" id="feedback" role="status">等待連線。</p>
+          <div class="result"><span>讀取結果</span><output id="result">—</output></div>
+          <div class="log-area"><div><span id="log-label">交易紀錄</span><button id="clear" class="text-button" type="button">清除紀錄</button></div><ol id="log" aria-labelledby="log-label" aria-live="polite"></ol></div>
+        </div>
+      </div>
+    </div>
+    <div class="real-gui"><div><h3>上手 Windows 桌面版</h3><p>準備已核准的 Python 3（含 Tkinter）與 WCH CH341PAR 驅動。解壓縮懶人包後，在同一個資料夾雙擊 <code>start.bat</code>。實板操作請切到「CH341T」。先用 100 kHz，按「連線」後讀已知的 ID 或狀態暫存器。如果程式找不到 DLL，選取對應 Python 位元數的原廠 DLL。</p><a href="https://www.wch-ic.com/downloads/CH341PAR_ZIP.html">WCH CH341PAR 官方下載</a></div><div><h3>要測另一顆 IC？</h3><p>查 7-bit 裝置位址、暫存器位址與寬度、資料長度／順序，以及讀取交易時序。通用頁適用於先送暫存器位址再以 Repeated START 讀回的裝置。10-bit 位址、STOP 後重啟、無暫存器的封包與特殊命令流程需要另外處理。</p></div></div>
+  </div></section>
+
+  <section id="troubleshoot" class="wrap lesson troubleshooting">
+    <div class="section-heading"><div><p class="eyebrow">排錯</p><h2>第一次讀不到？</h2></div></div>
+    <div class="faq"><details><summary>找不到 CH341T 或驅動連不上</summary><p>確認模組切到 I²C 模式、USB 已接好，並安裝 WCH CH341PAR。只有 COM 埠時，檢查是否還在 TTL／UART 模式。第一次先試 USB 索引 0。</p></details><details><summary>連上轉接器，但裝置回 NACK</summary><p>依序檢查目標板供電、共地、SDA/SCL 是否接反、上拉電壓及 ADDR 腳設定。若規格書以寫入 0xA0、讀取 0xA1 表示地址，GUI 內填 7-bit 的 0x50。</p></details><details><summary>讀值一直是 FF、00，或偶爾跳動</summary><p>先讀有預期值的 ID。核對暫存器位址高低位順序、資料長度和 Repeated START。若用了電平轉換，確認 OE 和兩側供電，縮短線路，並用示波器檢查 ACK 與上升時間。</p></details><details><summary>讀得到，但寫入後不如預期</summary><p>查看暫存器是 R/W、唯讀還是寫 1 清除，並查保留位元、自清除、解鎖與延遲要求。實板先選可安全寫入且能還原的欄位，再依規格讀回確認。</p></details></div>
+  </section>
+<section id="downloads" class="wrap lesson">
+  <div class="section-heading"><div><p class="eyebrow">Windows 工具</p><h2>下載你需要的檔案</h2></div>
+  <p>桌面 GUI 需要 Python 3（含 Tkinter）。接 CH341T 實板時，另需 WCH CH341PAR 驅動。</p></div>
+  <div class="downloads">
+    <article><h3>完整懶人包</h3><p>含通用 GUI、離線互動接線教學和 Markdown 使用說明。</p><a class="button primary" href="downloads/CH341T-Generic-Kit.zip" download>下載懶人包 ZIP</a></article>
+    <article><h3>通用 GUI</h3><p>含程式和啟動檔。解壓縮後雙擊 <code>start.bat</code>。</p><a class="button" href="downloads/CH341T-Generic-GUI.zip" download>下載 GUI ZIP</a></article>
+    <article><h3>Markdown 使用說明</h3><p>安裝需求、第一次模擬讀寫、實板接線及支援的交易格式。</p><a class="button" href="downloads/CH341T-Quick-Guide.md" download>下載 Markdown</a></article>
+  </div>
+</section>
+</main>
+<footer><div class="wrap"><span>I²C 實作教室</span><div><a href="https://www.ti.com/lit/ds/symlink/txs0108e.pdf">TI TXS0108E 規格書</a><a href="https://www.ti.com/lit/ds/symlink/pca9306.pdf">TI PCA9306 接線範例</a><a href="https://www.wch-ic.com/downloads/CH341PAR_ZIP.html">WCH CH341PAR</a></div></div></footer>
+<script>
+const byId = (id) => document.getElementById(id);
+const hex = (n, size = 2) => n.toString(16).padStart(size, '0').toUpperCase();
+
+const wiring = {
+  33: {
+    title: '確認相容後直接接',
+    note: '先切到 I²C 模式。依模組文件設定跳帽，再確認 SDA／SCL 的實際高電位為 3.3 V，並核對目標 IC 的允許範圍。',
+    rows: [
+      ['SDA', 'CH341T SDA ↔ 目標 SDA'],
+      ['SCL', 'CH341T SCL ↔ 目標 SCL'],
+      ['GND', 'CH341T GND ↔ 目標 GND'],
+    ],
+  },
+  18: {
+    title: '用雙向電平轉換器接 1.8 V',
+    note: '確認 CH341T 側為 3.3 V。TXS0108E 模組上的 VA／VB 對應 VCCA／VCCB。沿用已核對的上拉，先用短線測試。',
+    rows: [
+      ['SDA', 'CH341T SDA ↔ B1／A1 ↔ 目標 SDA'],
+      ['SCL', 'CH341T SCL ↔ B2／A2 ↔ 目標 SCL'],
+      ['電源參考', 'VB 接 3.3 V；VA 接目標板的 1.8 V 電源軌。'],
+      ['OE', '若模組未內建啟用，兩側電源穩定後依模組接法將 OE 拉高至 VA。'],
+      ['GND', 'CH341T、TXS0108E 和目標板共地。'],
+    ],
+  },
+};
+
+const checks = Array.from(document.querySelectorAll('#checks input'));
+function updateChecks() {
+  const complete = checks.filter((box) => box.checked).length;
+  byId('check-status').textContent = `已確認 ${complete}／${checks.length} 項`;
+}
+
+function showWiring(voltage) {
+  const low = voltage === '18';
+  byId('translator').hidden = !low;
+  byId('translated-link').hidden = !low;
+  byId('target-voltage').textContent = low ? '1.8 V 上拉' : '3.3 V 上拉';
+  byId('wiring-title').textContent = wiring[voltage].title;
+  byId('wiring-note').textContent = wiring[voltage].note;
+  byId('wiring-rows').replaceChildren(...wiring[voltage].rows.map(([label, description]) => {
+    const row = document.createElement('tr');
+    const header = document.createElement('th');
+    header.scope = 'row';
+    header.textContent = label;
+    const cell = document.createElement('td');
+    cell.textContent = description;
+    row.append(header, cell);
+    return row;
+  }));
+}
+
+document.querySelectorAll('input[name=voltage]').forEach((input) => input.addEventListener('change', () => {
+  showWiring(input.value);
+  checks.forEach((box) => { box.checked = false; });
+  updateChecks();
+}));
+checks.forEach((box) => box.addEventListener('change', updateChecks));
+
+const exercises = {
+  generic: { address: 0x50, register: 0x00, data: [0x12, 0x34, 0x56, 0x78], help: '這個虛擬裝置的位址是 0x50。先讀 0x00 的 4 bytes，再練習寫入並讀回。' },
+};
+
+let online = false;
+let memory = new Map();
+
+function currentExercise() {
+  return exercises[byId('device').value];
+}
+
+function generic() {
+  return byId('device').value === 'generic';
+}
+
+function feedback(message, kind = '') {
+  const element = byId('feedback');
+  element.className = `feedback ${kind}`;
+  element.textContent = message;
+}
+
+function record(message) {
+  const item = document.createElement('li');
+  item.textContent = message;
+  const log = byId('log');
+  log.append(item);
+  if (log.children.length > 30) log.firstElementChild.remove();
+  log.scrollTop = log.scrollHeight;
+}
+
+function refreshControls() {
+  byId('connection-state').textContent = online ? '模擬已連線' : '尚未連線';
+  byId('connection-state').classList.toggle('online', online);
+  byId('connect').textContent = online ? '中斷連線' : '連線';
+  byId('device').disabled = online;
+  byId('read').disabled = !online;
+  byId('write').disabled = !online || !generic();
+  byId('payload').disabled = !online || !generic();
+  for (const id of ['address', 'register', 'length']) byId(id).readOnly = !generic();
+  byId('width').disabled = !generic();
+}
+
+function loadExercise() {
+  const item = currentExercise();
+  byId('address').value = `0x${hex(item.address)}`;
+  byId('register').value = `0x${hex(item.register)}`;
+  byId('width').selectedIndex = 0;
+  byId('length').value = item.data.length;
+  byId('payload').value = '';
+  byId('result').textContent = '—';
+  byId('exercise-help').textContent = item.help;
+  feedback('等待連線。');
+  refreshControls();
+}
+
+function parseHex(id, name, min, max) {
+  const raw = byId(id).value.trim();
+  if (!/^(?:0x)?[0-9a-f]+$/i.test(raw)) throw new Error(`${name}請輸入十六進位數值。`);
+  const value = Number.parseInt(raw, 16);
+  if (value < min || value > max) throw new Error(`${name}範圍為 0x${hex(min)} 至 0x${hex(max)}。`);
+  return value;
+}
+
+function target() {
+  const wide = byId('width').selectedIndex === 1;
+  const address = parseHex('address', '裝置位址', 8, 0x77);
+  const register = parseHex('register', '暫存器位址', 0, wide ? 0xFFFF : 0xFF);
+  const label = `0x${hex(address)}／0x${hex(register, wide ? 4 : 2)}`;
+  if (address !== currentExercise().address) throw new Error(`${label} 未回 ACK。請核對此練習的裝置位址。`);
+  return { register, label };
+}
+
+byId('device').addEventListener('change', loadExercise);
+byId('connect').addEventListener('click', () => {
+  online = !online;
+  if (online) {
+    const item = currentExercise();
+    memory = new Map(item.data.map((byte, index) => [item.register + index, byte]));
+  }
+  byId('result').textContent = '—';
+  const message = online ? '模擬連線成功，可以讀取。' : '已中斷連線。';
+  record(message);
+  feedback(message);
+  refreshControls();
+});
+
+byId('read').addEventListener('click', () => {
+  byId('result').textContent = '—';
+  try {
+    const { register, label } = target();
+    const length = Number(byId('length').value);
+    if (!Number.isInteger(length) || length < 1 || length > 32) throw new Error('讀取長度須為 1 至 32 的整數。');
+    const bytes = Array.from({ length }, (_, i) => hex(memory.get(register + i) ?? 0)).join(' ');
+    const decoded = currentExercise().decoded;
+    byId('result').textContent = decoded ? `${bytes} · ${decoded}` : bytes;
+    record(`讀取 · ${label} · ${bytes}`);
+    feedback('已讀取模擬資料。', 'success');
+  } catch (error) {
+    record(`讀取失敗 · ${error.message}`);
+    feedback(error.message, 'error');
+  }
+});
+
+byId('write').addEventListener('click', () => {
+  try {
+    const { register, label } = target();
+    const data = byId('payload').value.trim().replaceAll(',', ' ').split(/\s+/);
+    if (data.length > 32 || data.some((byte) => !/^(?:0x)?[0-9a-f]{1,2}$/i.test(byte))) {
+      throw new Error('請輸入 1 至 32 個 HEX 位元組，例如 AA 55。');
+    }
+    const bytes = data.map((byte) => Number.parseInt(byte, 16));
+    bytes.forEach((byte, index) => memory.set(register + index, byte));
+    byId('result').textContent = '—';
+    record(`寫入 · ${label} · ${bytes.map((byte) => hex(byte)).join(' ')}`);
+    feedback('已寫入模擬資料。再讀一次確認。', 'success');
+  } catch (error) {
+    record(`寫入失敗 · ${error.message}`);
+    feedback(error.message, 'error');
+  }
+});
+
+byId('clear').addEventListener('click', () => byId('log').replaceChildren());
+loadExercise();
+</script>
+</body>
+</html>
